@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOCIAL RADAR BETA</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #0a0a0a;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #map {
+            height: 100vh;
+            width: 100vw;
+            z-index: 1;
+            filter: grayscale(0.2) brightness(0.9);
+        }
+
+        /* Header minimalista */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(10, 10, 10, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 30px rgba(99, 102, 241, 0.6);
+            }
+        }
+
+        .logo-icon svg {
+            width: 20px;
+            height: 20px;
+            fill: white;
+        }
+
+        .logo-text {
+            font-size: 20px;
+            font-weight: 600;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-text span {
+            color: #8b5cf6;
+            font-weight: 300;
+        }
+
+        .status-badge {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            color: #a3e635;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: fadeIn 0.8s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #a3e635;
+            border-radius: 50%;
+            animation: glow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% {
+                box-shadow: 0 0 5px #a3e635;
+            }
+            50% {
+                box-shadow: 0 0 20px #a3e635, 0 0 40px #a3e635;
+            }
+        }
+
+        /* Panel de información */
+        .info-panel {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(10, 10, 10, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 16px 24px;
+            display: flex;
+            gap: 24px;
+            align-items: center;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateX(-50%) translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+        }
+
+        .stat-number {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6366f1, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .divider {
+            width: 1px;
+            height: 30px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Animación de marcadores */
+        .custom-marker {
+            animation: markerPop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes markerPop {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Loading screen */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #0a0a0a;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 24px;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            color: #ffffff;
+            font-size: 14px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                padding: 12px 16px;
+            }
+            
+            .logo-text {
+                font-size: 16px;
+            }
+            
+            .info-panel {
+                padding: 12px 20px;
+                gap: 16px;
+                bottom: 24px;
+            }
+            
+            .stat-number {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Iniciando Social Radar</div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                </svg>
+            </div>
+            <div class="logo-text">SOCIAL <span>RADAR</span> <span style="font-size: 12px; color: #6366f1;">BETA</span></div>
+        </div>
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            <span id="connectionStatus">Conectado</span>
+        </div>
+    </div>
+
+    <!-- Mapa -->
+    <div id="map"></div>
+
+    <!-- Panel de estadísticas -->
+    <div class="info-panel">
+        <div class="stat-item">
+            <div class="stat-number" id="activeUsers">0</div>
+            <div class="stat-label">Activos</div>
+        </div>
+        <div class="divider"></div>
+        <div class="stat-item">
+            <div class="stat-number" id="totalUsers">0</div>
+            <div class="stat-label">Total</div>
+        </div>
+        <div class="divider"></div>
+        <div class="stat-item">
+            <div class="stat-number" id="updateTime">0s</div>
+            <div class="stat-label">Última act.</div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Configuración global
+        const CONFIG = {
+            updateInterval: 3000,
+            maxUsers: 50,
+            colors: ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#a855f7'],
+            mapCenter: [40.4168, -3.7038], // Madrid por defecto
+            mapZoom: 5
+        };
+
+        // Estado de la aplicación
+        class SocialRadar {
+            constructor() {
+                this.map = null;
+                this.markers = new Map();
+                this.users = new Map();
+                this.userId = this.generateUserId();
+                this.userColor = this.getRandomColor();
+                this.watchId = null;
+                this.currentPosition = null;
+                this.updateTimer = null;
+                
+                this.init();
+            }
+
+            generateUserId() {
+                return 'user_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            getRandomColor() {
+                return CONFIG.colors[Math.floor(Math.random() * CONFIG.colors.length)];
+            }
+
+            init() {
+                this.initMap();
+                this.setupEventListeners();
+                this.startLocationTracking();
+                this.simulateOtherUsers();
+                
+                // Ocultar loading después de inicializar
+                setTimeout(() => {
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                }, 1500);
+            }
+
+            initMap() {
+                // Inicializar mapa con estilo oscuro
+                this.map = L.map('map', {
+                    center: CONFIG.mapCenter,
+                    zoom: CONFIG.mapZoom,
+                    zoomControl: false,
+                    attributionControl: false
+                });
+
+                // Tile layer oscuro
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    maxZoom: 19,
+                }).addTo(this.map);
+
+                // Agregar control de zoom personalizado
+                L.control.zoom({
+                    position: 'bottomright'
+                }).addTo(this.map);
+            }
+
+            setupEventListeners() {
+                // Actualizar cuando la ventana recupera el foco
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) {
+                        this.updateAllMarkers();
+                    }
+                });
+
+                // Manejar errores de geolocalización
+                window.addEventListener('error', (e) => {
+                    if (e.target instanceof HTMLScriptElement) {
+                        document.getElementById('connectionStatus').textContent = 'Error';
+                        document.querySelector('.status-dot').style.background = '#ef4444';
+                    }
+                });
+            }
+
+            startLocationTracking() {
+                if ('geolocation' in navigator) {
+                    // Mostrar estado de búsqueda
+                    document.getElementById('connectionStatus').textContent = 'Buscando GPS...';
+                    
+                    this.watchId = navigator.geolocation.watchPosition(
+                        (position) => this.handlePositionUpdate(position),
+                        (error) => this.handleLocationError(error),
+                        {
+                            enableHighAccuracy: true,
+                            timeout: 10000,
+                            maximumAge: 0
+                        }
+                    );
+                } else {
+                    this.handleLocationError({ message: 'Geolocalización no soportada' });
+                }
+            }
+
+            handlePositionUpdate(position) {
+                this.currentPosition = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude,
+                    accuracy: position.coords.accuracy,
+                    timestamp: position.timestamp
+                };
+
+                // Actualizar o crear marcador del usuario
+                this.updateUserMarker(this.userId, this.currentPosition, this.userColor, true);
+                
+                // Centrar mapa en la primera actualización
+                if (!this.mapInitialized) {
+                    this.map.setView([this.currentPosition.lat, this.currentPosition.lng], 15);
+                    this.mapInitialized = true;
+                }
+
+                // Actualizar UI
+                document.getElementById('connectionStatus').textContent = 'Conectado';
+                document.querySelector('.status-dot').style.background = '#a3e635';
+                
+                // Actualizar estadísticas
+                this.updateStats();
+            }
+
+            handleLocationError(error) {
+                console.error('Error de geolocalización:', error);
+                document.getElementById('connectionStatus').textContent = 'Error GPS';
+                document.querySelector('.status-dot').style.background = '#ef4444';
+                
+                // Usar ubicación por defecto para demostración
+                this.currentPosition = {
+                    lat: CONFIG.mapCenter[0] + (Math.random() - 0.5) * 0.1,
+                    lng: CONFIG.mapCenter[1] + (Math.random() - 0.5) * 0.1,
+                    accuracy: 100,
+                    timestamp: Date.now()
+                };
+                
+                this.updateUserMarker(this.userId, this.currentPosition, this.userColor, true);
+            }
+
+            createCustomIcon(color, isCurrentUser = false) {
+                const size = isCurrentUser ? 16 : 12;
+                const borderWidth = isCurrentUser ? 3 : 2;
+                
+                return L.divIcon({
+                    className: 'custom-marker',
+                    html: `
+                        <div style="
+                            width: ${size}px;
+                            height: ${size}px;
+                            background: ${color};
+                            border: ${borderWidth}px solid white;
+                            border-radius: 50%;
+                            box-shadow: 0 0 20px ${color}, 0 0 40px ${color}40;
+                            animation: ${isCurrentUser ? 'pulse 2s ease-in-out infinite' : ''};
+                            position: relative;
+                        ">
+                            ${isCurrentUser ? `
+                                <div style="
+                                    position: absolute;
+                                    top: 50%;
+                                    left: 50%;
+                                    transform: translate(-50%, -50%);
+                                    width: 20px;
+                                    height: 20px;
+                                    background: ${color}40;
+                                    border-radius: 50%;
+                                    animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+                                "></div>
+                            ` : ''}
+                        </div>
+                    `,
+                    iconSize: [size, size],
+                    iconAnchor: [size/2, size/2]
+                });
+            }
+
+            updateUserMarker(userId, position, color, isCurrentUser = false) {
+                // Eliminar marcador existente si lo hay
+                if (this.markers.has(userId)) {
+                    this.map.removeLayer(this.markers.get(userId));
+                }
+
+                // Crear nuevo marcador con animación
+                const icon = this.createCustomIcon(color, isCurrentUser);
+                const marker = L.marker([position.lat, position.lng], { icon })
+                    .addTo(this.map)
+                    .bindPopup(`
+                        <div style="font-family: -apple-system, sans-serif; padding: 5px;">
+                            <strong style="color: ${color};">${isCurrentUser ? 'Tú' : 'Usuario ' + userId.substr(-4)}</strong><br>
+                            <small style="color: #666;">Precisión: ${Math.round(position.accuracy)}m</small><br>
+                            <small style="color: #666;">Actualizado: ${new Date(position.timestamp).toLocaleTimeString()}</small>
+                        </div>
+                    `);
+
+                this.markers.set(userId, marker);
+                this.users.set(userId, {
+                    position,
+                    color,
+                    isCurrentUser,
+                    lastUpdate: Date.now()
+                });
+            }
+
+            simulateOtherUsers() {
+                // Crear usuarios simulados
+                const numUsers = Math.floor(Math.random() * 5) + 3; // 3-7 usuarios
+                
+                for (let i = 0; i < numUsers; i++) {
+                    const userId = 'sim_' + i;
+                    const color = CONFIG.colors[Math.floor(Math.random() * CONFIG.colors.length)];
+                    const position = this.generateRandomPosition();
+                    
+                    this.updateUserMarker(userId, position, color);
+                }
+
+                // Actualizar posiciones de usuarios simulados periódicamente
+                setInterval(() => {
+                    this.users.forEach((userData, userId) => {
+                        if (userId.startsWith('sim_')) {
+                            const newPosition = this.generateRandomPosition(userData.position);
+                            this.updateUserMarker(userId, newPosition, userData.color);
+                        }
+                    });
+                    this.updateStats();
+                }, CONFIG.updateInterval);
+            }
+
+            generateRandomPosition(basePosition = null) {
+                if (basePosition) {
+                    // Mover ligeramente desde la posición anterior
+                    return {
+                        lat: basePosition.lat + (Math.random() - 0.5) * 0.02,
+                        lng: basePosition.lng + (Math.random() - 0.5) * 0.02,
+                        accuracy: Math.random() * 50 + 5,
+                        timestamp: Date.now()
+                    };
+                } else if (this.currentPosition) {
+                    // Generar cerca del usuario actual
+                    return {
+                        lat: this.currentPosition.lat + (Math.random() - 0.5) * 0.5,
+                        lng: this.currentPosition.lng + (Math.random() - 0.5) * 0.5,
+                        accuracy: Math.random() * 50 + 5,
+                        timestamp: Date.now()
+                    };
+                } else {
+                    // Posición aleatoria en España
+                    return {
+                        lat: 36 + Math.random() * 8,
+                        lng: -9 + Math.random() * 12,
+                        accuracy: Math.random() * 50 + 5,
+                        timestamp: Date.now()
+                    };
+                }
+            }
+
+            updateAllMarkers() {
+                const now = Date.now();
+                this.users.forEach((userData, userId) => {
+                    const timeSinceUpdate = (now - userData.lastUpdate) / 1000;
+                    if (timeSinceUpdate > 30) {
+                        // Usuario inactivo, atenuar marcador
+                        const marker = this.markers.get(userId);
+                        if (marker) {
+                            marker.setOpacity(0.5);
+                        }
+                    }
+                });
+            }
+
+            updateStats() {
+                const activeUsers = Array.from(this.users.values())
+                    .filter(u => (Date.now() - u.lastUpdate) / 1000 < 30).length;
+                const totalUsers = this.users.size;
+                const lastUpdate = Math.round((Date.now() - Math.max(...Array.from(this.users.values())
+                    .map(u => u.lastUpdate))) / 1000);
+
+                document.getElementById('activeUsers').textContent = activeUsers;
+                document.getElementById('totalUsers').textContent = totalUsers;
+                document.getElementById('updateTime').textContent = lastUpdate + 's';
+            }
+        }
+
+        // Inicializar la aplicación cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', () => {
+            window.socialRadar = new SocialRadar();
+        });
+
+        // Agregar keyframe para animación de ping
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes ping {
+                75%, 100% {
+                    transform: translate(-50%, -50%) scale(2);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
